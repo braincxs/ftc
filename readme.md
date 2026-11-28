@@ -18,7 +18,7 @@ joystick - movement
 y - intake and transfer\
 x - reverse of intake and transfer\
 a - manual tracking\
-b - reset position of turret\
+b - reset position of turret
      
 ### 2. shooting code:
    - Pidfone.java
@@ -26,7 +26,7 @@ b - reset position of turret\
      
 y - intake and transfer\
 b - reverse of intake and transfer\
-a - toggle shooter\
+a - toggle shooter
 
 ___
 # all components name:
