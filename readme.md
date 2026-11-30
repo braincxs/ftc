@@ -1,10 +1,10 @@
 # Things needed to do: 
-- Combining shooting code with turret code, best is to insert the shooting code's function into tracking.java  (Xin Bing)
 - optimize the intake with the intake rpm thing (Xin Bing)
 - making all the function as simple as possible to combine (Brian)
-- shoot a high arc from anywhere. Use tracking.java use get distance and add a function to manually adjust rpm and servo angle in tracking (Xiao pei)
+- tune shoot from anywhere (Brian)
 - do pedro path and auto (Xiao Pei)
-- anything else (Kc)
+- tune flower ramp and gate (Kc)
+  
 ___
 
 # Current main files: 
@@ -33,14 +33,16 @@ ___
 1. turret servo left: sl
 2. turret servo right: sr
 3. shooter servo : sservo
-4. front left motor(drivetrain): fl (REVERSE)
-5. front right motor(drivetrain): fr (FORWARD)
-6. back left motor(drivetrain): bl (REVERSE)
-7. back right motor(drivetrain): br (REVERSE)
-8. intake motor: int (FORWARD)
-9. transfer motor: trans (REVERSE)
-10. shooter motor: sht
-11. control hub imu: imu
+4. flower ramp : floramp (FORWARD)
+5. shooter gate : gate (Unknow)
+6. front left motor(drivetrain): fl (REVERSE)
+7. front right motor(drivetrain): fr (FORWARD)
+8. back left motor(drivetrain): bl (REVERSE)
+9. back right motor(drivetrain): br (REVERSE)
+10. intake motor: int (FORWARD)
+11. transfer motor: trans (REVERSE)
+12. shooter motor: sht
+13. control hub imu: imu
 
 ___
 ## remember
