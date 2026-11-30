@@ -4,6 +4,7 @@
 - tune shoot from anywhere (Brian)
 - do pedro path and auto (Xiao Pei)
 - tune flower ramp and gate (Kc)
+- test if the turret will target a different hive if move half of the field
   
 ___
 
