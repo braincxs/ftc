@@ -14,6 +14,8 @@ public class template_lib {
     private DcMotor frontLeftMotor, backLeftMotor, frontRightMotor, backRightMotor,intakeMotor;
     private IMU imu;
     private Servo servo;
+    private static final double SERVO_MIN = 0.0;
+    private static final double SERVO_MAX = 0.2;
 
     private Telemetry telemetry;
 
@@ -97,12 +99,10 @@ public class template_lib {
         double newStrafe = r * Math.cos(theta);
         drive(-newForward, -newStrafe, rotate);
     }
-
-    public void turn(double angle ){
-        double max_angle = Range.clip(angle, 0.0, 0.2); //set the max angle of the servo
-        //NOTE: SERVO ONLY CAN GO 0 TO 1. CANNOT GO OVER OR UNDER THAT.
-        servo.setPosition(max_angle);
+    public void turn(double position) {
+        servo.setPosition(Range.clip(position, SERVO_MIN, SERVO_MAX));
     }
+
 //     this is for servo
 
 }

@@ -17,45 +17,29 @@ import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 
 @Config
 public class neutral_lib {
-    // --- Dashboard Tunable Variables ---
-    //// ^^ MUST BE PUBLIC STATIC AND NOT FINAL TO SHOW UP IN THE DASHBOARD
 
-    // PIDF
-    public static double KP = 0;  // proportional: power per degree of error
-    public static double KI = 0;  // integral: removes steady-state error (start at 0)
-    public static double KD = 0;  // derivative: damps overshoot / oscillation
-    public static double KF = 0;  // feedforward: static power to overcome friction
-
-    // Tracking behaviour
-    public static double DEADZONE_DEG = 2;     // stop turning inside this error
-    public static double MAX_TURN_POWER = 0.3;   // limits max rotation speed
-    public static double INTEGRAL_LIMIT = 0.2;   // anti-windup clamp (in output units)
-    public static double DERIVATIVE_ALPHA = 0.4; // 0..1 D-term smoothing, higher = less smoothing
-
-    // Target lost behaviour
-    public static boolean SEARCH_WHEN_LOST = true; // keep spinning toward last seen side
-    public static double SEARCH_POWER = 0.2;
 
     // --- Motor Hardware Declarations ---
     private DcMotor frontLeftMotor, backLeftMotor, frontRightMotor, backRightMotor,intake,transfer;
     private IMU imu;
-    private Servo servo;
-    private ServoImplEx myServo;
-    private Limelight3A limelight;
+
+    // One field per servo. Before, both servos shared a single "servo" variable, so the
+    // second hardwareMap.get() overwrote the first and "floramp" could never be moved.
+    private Servo floRamp;
+    private Servo gateServo;
+
 
 
     private Telemetry telemetry;
 
-    // --- Tracking State ---
-    private boolean tracking = false;
-    private double lastTx = 0;
     private final ElapsedTime loopTimer = new ElapsedTime();
 
     // PIDF internal state
-    private double integral = 0;
-    private double lastError = 0;
-    private double filteredDerivative = 0;
-    private boolean hasLastError = false;
+
+    // Allowed travel for floramp / gate. Was 0.0-0.2 (copied from the shooter servo), which
+    // made turngate(1) and turngate(0.6) both end up at 0.2. Narrow these if you want a limit.
+    private static final double SERVO_MIN = 0.0;
+    private static final double SERVO_MAX = 1.0;
 
     public void init(HardwareMap hwMap, Telemetry telemetry) {
         this.telemetry = telemetry;
@@ -86,8 +70,8 @@ public class neutral_lib {
         frontRightMotor.setDirection(DcMotorSimple.Direction.FORWARD);
         backLeftMotor.setDirection(DcMotorSimple.Direction.REVERSE);
         backRightMotor.setDirection(DcMotorSimple.Direction.FORWARD);
-        transfer.setDirection(DcMotorSimple.Direction.REVERSE);
-        intake.setDirection(DcMotorSimple.Direction.FORWARD);
+        transfer.setDirection(DcMotorSimple.Direction.FORWARD);
+        intake.setDirection(DcMotorSimple.Direction.REVERSE);
 
 
         //// ^^ ALWAYS CHECK THE DIRECTION OF THE MOTORS
@@ -98,10 +82,11 @@ public class neutral_lib {
                 RevHubOrientationOnRobot.LogoFacingDirection.RIGHT, // < ALWAYS REMEMBER TO CHANGE THIS
                 RevHubOrientationOnRobot.UsbFacingDirection.BACKWARD);   // < THIS TOO
         imu.initialize(new IMU.Parameters(orientation));
-//
-//        servo = hwMap.get(Servo.class, "servo");
-//        servo.setDirection(Servo.Direction.FORWARD);
-        // ^ THIS IS FOR SERVO
+
+        floRamp = hwMap.get(Servo.class, "floramp");
+        floRamp.setDirection(Servo.Direction.FORWARD);
+        gateServo = hwMap.get(Servo.class, "gate");
+        gateServo.setDirection(Servo.Direction.FORWARD);
 
     }
 
@@ -130,7 +115,9 @@ public class neutral_lib {
         double fr = forward - strafe - rotate;
         double br = forward + strafe - rotate;
 
-        double max = Math.max(0.5, Math.abs(fl));
+        // Normalize only when something would go over 100% power. The floor used to be 0.5,
+        // which divided every command by 0.5 and made the robot hit full power at half stick.
+        double max = Math.max(1.0, Math.abs(fl));
         max = Math.max(max, Math.abs(bl));
         max = Math.max(max, Math.abs(fr));
         max = Math.max(max, Math.abs(br));
@@ -153,28 +140,13 @@ public class neutral_lib {
         drive(-newForward, -newStrafe, rotate);
     }
 
-    public void turn(double angle ){
-        double max_angle = Range.clip(angle, 0.0, 0.7); //set the max angle of the servo
-        //NOTE: SERVO ONLY CAN GO 0 TO 1. CANNOT GO OVER OR UNDER THAT.
-        servo.setPosition(max_angle);
+    /** Flower ramp servo ("floramp"). */
+    public void turngate(double position) {
+        floRamp.setPosition(Range.clip(position, SERVO_MIN, SERVO_MAX));
     }
-
-    // --- PIDF Math ---
-
-    /**
-     * @param setpoint    where you want to be
-     * @param measurement where you are now
-     * @param dt          time since last call, in seconds
-     * @return control output (same sign as error)
-     */
-
-
-    /** Clears integral and derivative history. Call when the controller was idle. */
-    public void reset() {
-        integral = 0;
-        lastError = 0;
-        filteredDerivative = 0;
-        hasLastError = false;
+    /** Gate servo ("gate"). */
+    public void gate(double position) {
+        gateServo.setPosition(Range.clip(position, SERVO_MIN, SERVO_MAX));
     }
 
 }

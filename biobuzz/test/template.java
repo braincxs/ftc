@@ -40,7 +40,7 @@ public class template extends OpMode {
         if (gamepad1.b) {
             robot.intake(0.5);
         } else if (gamepad1.y) {
-            robot.turn(0.5);
+            robot.turn(0.1);
         } else {
             robot.turn(0);
             robot.intake(0.0);
