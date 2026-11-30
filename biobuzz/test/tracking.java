@@ -46,8 +46,8 @@ public class tracking extends OpMode {
     // ---- Shoot sequence timing ----
     // t = 0 when the flywheel starts. The gate opens GATE_DELAY_MS later, then the intake
     // starts INTAKE_DELAY_MS after the gate opens (so at 500 + 200 = 700 ms).
-    private static final double GATE_DELAY_MS   = 300;
-    private static final double INTAKE_DELAY_MS = 900;
+    private static final double GATE_DELAY_MS   = 400;
+    private static final double INTAKE_DELAY_MS = 1000;
     // Gate servo positions (0..1). If the gate opens/closes the wrong way, swap them or tune them.
     private static final double GATE_OPEN   = 1.0;
     private static final double GATE_CLOSED = 0.0;
