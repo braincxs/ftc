@@ -165,11 +165,11 @@ public class tracking extends OpMode {
             robot.gate(1);
         }else {robot.gate(0);}
 
-        if (pose.y()>72){
-            turret.setTarget(Rhive1_Y, Rhive1_X);
-        }else {
-            turret.setTarget(Rhive2_Y, Rhive2_X);
-        }
+//        if (pose.y()>72){
+//            turret.setTarget(Rhive1_Y, Rhive1_X);
+//        }else {
+//            turret.setTarget(Rhive2_Y, Rhive2_X);
+//        }
 
 
 
