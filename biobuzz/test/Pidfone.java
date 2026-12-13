@@ -12,18 +12,18 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 public class Pidfone {
 
     // ── Tunable (flywheel) ──────────────────────────────────────────────────
-    public static double TARGET_VEL = 1520; // ticks/sec
+    public static double TARGET_VEL = 1600; // ticks/sec
 
-    public static double kP = 0.0035;
-    public static double kI = 0;
-    public static double kD = 0.0005;
-    public static double kF = 0.000403;
+    public static double kP = 0.007;
+    public static double kI = 0.0006;
+    public static double kD = 0.001;
+    public static double kF = 0.0004;
 
     public static double VEL_TOLERANCE      = 50;
     public static double AT_SPEED_DEBOUNCE  = 0.08;
 
     public static double RECOVERY_THRESHOLD = 50;
-    public static double RECOVERY_BOOST     = 200;
+    public static double RECOVERY_BOOST     = 400;
 
     public static double ALPHA              = 0.25;
 

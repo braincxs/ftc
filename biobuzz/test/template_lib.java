@@ -64,8 +64,6 @@ public class template_lib {
         imu.resetYaw();
     }
 
-
-
     public void drive(double forward, double strafe, double rotate) {
         double fl = forward + strafe + rotate;
         double bl = forward - strafe + rotate;

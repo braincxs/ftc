@@ -25,8 +25,9 @@ public class neutral_lib {
 
     // One field per servo. Before, both servos shared a single "servo" variable, so the
     // second hardwareMap.get() overwrote the first and "floramp" could never be moved.
-    private Servo floRamp;
+    private Servo floRampL,floRampR;
     private Servo gateServo;
+    public static double speedCap = 1;
 
 
 
@@ -38,8 +39,8 @@ public class neutral_lib {
 
     // Allowed travel for floramp / gate. Was 0.0-0.2 (copied from the shooter servo), which
     // made turngate(1) and turngate(0.6) both end up at 0.2. Narrow these if you want a limit.
-    private static final double SERVO_MIN = 0.0;
-    private static final double SERVO_MAX = 1.0;
+    private static final double SERVO_MIN = 0;
+    private static final double SERVO_MAX = 1;
 
     public void init(HardwareMap hwMap, Telemetry telemetry) {
         this.telemetry = telemetry;
@@ -83,8 +84,10 @@ public class neutral_lib {
                 RevHubOrientationOnRobot.UsbFacingDirection.BACKWARD);   // < THIS TOO
         imu.initialize(new IMU.Parameters(orientation));
 
-        floRamp = hwMap.get(Servo.class, "floramp");
-        floRamp.setDirection(Servo.Direction.FORWARD);
+//        floRampL = hwMap.get(Servo.class, "rampL");
+//        floRampL.setDirection(Servo.Direction.FORWARD);
+//        floRampR = hwMap.get(Servo.class, "rampR");
+//        floRampR.setDirection(Servo.Direction.FORWARD);
         gateServo = hwMap.get(Servo.class, "gate");
         gateServo.setDirection(Servo.Direction.FORWARD);
 
@@ -122,7 +125,7 @@ public class neutral_lib {
         max = Math.max(max, Math.abs(fr));
         max = Math.max(max, Math.abs(br));
 
-        final double speedCap = 1;
+
         //// ^^ SET MAX SPEED
 
         frontLeftMotor.setPower((fl / max) * speedCap);
@@ -141,9 +144,11 @@ public class neutral_lib {
     }
 
     /** Flower ramp servo ("floramp"). */
-    public void turngate(double position) {
-        floRamp.setPosition(Range.clip(position, SERVO_MIN, SERVO_MAX));
-    }
+//    public void turnflo(double position) {
+//        floRampR.setPosition(Range.clip(position, SERVO_MIN, SERVO_MAX));
+//        floRampL.setPosition(Range.clip(position, SERVO_MIN, SERVO_MAX));
+//    }
+
     /** Gate servo ("gate"). */
     public void gate(double position) {
         gateServo.setPosition(Range.clip(position, SERVO_MIN, SERVO_MAX));

@@ -6,6 +6,9 @@ import com.qualcomm.robotcore.hardware.PwmControl;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.hardware.ServoImplEx;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * Turret driven by two goBILDA 2000 Series Torque servos (25-2) through a 32:35 gear stage.
  * Every loop it takes the robot pose from Pedro Pathing 3.0 and points at a fixed
@@ -15,6 +18,10 @@ import com.qualcomm.robotcore.hardware.ServoImplEx;
  *  - Turret angle 0 = the direction the turret points when both servos sit at CENTER_POSITION
  *    (robot forward if TURRET_ZERO_OFFSET_DEG = 0).
  *  - Robot offsets: forward = +X of the robot, left = +Y of the robot.
+ *
+ * TARGETS: add as many named points as you like with addTarget(name, x, y), then pick one with
+ * selectTarget(index), nextTarget() / previousTarget(), or selectClosestTarget(pose).
+ * getTargetName() / getTargetX() / getTargetY() tell you what the turret is aiming at right now.
  *
  * This file holds the hardware names, tunable variables and functions.
  * The loops live in TurretTrackingTeleOp.java.
@@ -50,11 +57,41 @@ public class tracking_lib{
 
     // ================================= GEOMETRY =================================
     // Direction (relative to robot forward, degrees CCW) the turret faces at turret angle 0.
-    public static double TURRET_ZERO_OFFSET_DEG = -70;
+    public static double TURRET_ZERO_OFFSET_DEG = -55;
 
     // Turret pivot position relative to the robot's center (the tracking point), inches.
-    public static double TURRET_OFFSET_FORWARD_IN = 0;
+    public static double TURRET_OFFSET_FORWARD_IN = 2.95276;
     public static double TURRET_OFFSET_LEFT_IN    = 0;
+    // ============================ DISTANCE: ROBOT END ===========================
+    // The point on the ROBOT the shooting distance is measured FROM, in inches, relative to
+    // the robot's center (the tracking point). EDIT THESE to where the ball leaves your shooter.
+    //   forward = +X of the robot, left = +Y of the robot, 0 / 0 = the robot's center.
+    // If the shooter sits right over the turret pivot, use the same numbers as the
+    // TURRET_OFFSET values above.
+    public static double ROBOT_END_FORWARD_IN = 3.77165;
+    public static double ROBOT_END_LEFT_IN    = 0;
+
+    // ============================= DISTANCE: HIVE END ===========================
+    // The point on the HIVE the shooting distance is measured TO, and the turret aims at:
+    // the spot on the floor straight below the middle of the upward-facing CELL opening
+    // (Pedro coordinates, inches).
+    //
+    // Found in the 2026-27 BIOBUZZ Competition Manual (sec. 9.2, 9.6) and the Field
+    // Acceptance Checklist (item 1.13):
+    //   - the HIVE structure sits in the center of the 144 x 144 in field, so its center is (72, 72)
+    //   - each CELL opening is about 20 in wide x 14 in tall x 12 in deep
+    //   - the bottom edge of an upright CELL opening is 53.5 +/- 0.5 in above the tiles
+    //
+    // NOT in the manual text: how far each CELL opening sits from the center. That is only in the
+    // drawings (Fig. 9-9 / 9-10), so the two offsets below keep the values your code already used
+    // (cells at X = 56 and 88, on the line Y = 58). Check them against the field CAD.
+    public static final double FIELD_CENTER_IN = 72.0;
+    public static double HIVE_CELL_OFFSET_IN = 16.0;  // each CELL opening is this far from the field center along Pedro X
+    public static double HIVE_LANE_Y_IN      = 58.0;  // Pedro Y of the line the CELL openings sit on (the HIVE you shoot at)
+
+    // Height of the opening above the tiles. Not used by the flat distance, here for hood/RPM tuning.
+    public static final double HIVE_OPENING_BOTTOM_HEIGHT_IN = 53.5;
+    public static final double HIVE_OPENING_HEIGHT_IN         = 14.0;
 
     // ================================== TUNING ==================================
     // Stay this far (deg of turret) inside the servo's hard stops.
@@ -62,13 +99,35 @@ public class tracking_lib{
 
     // Predict the robot pose this far ahead so the servo lag does not show up as aim error.
     // Set to 0 to turn the prediction off.
-    public static double LOOKAHEAD_SEC = 0.3;//0.2
+    public static double LOOKAHEAD_SEC = 0.1;//0.2
 
     // Ignore position changes smaller than this (the servo's own deadband is ~4 us = 0.002).
     public static double MIN_POSITION_STEP = 0.002;
 
     // Closer than this to the target the aim angle is unstable, so the turret just holds.
     public static double MIN_TARGET_DISTANCE_IN = 2.0;
+
+    // selectClosestTarget() only switches when another target is at least this much closer
+    // (inches) than the current one, so the turret does not flip back and forth halfway between two.
+    public static double TARGET_SWITCH_HYSTERESIS_IN = 6.0;
+
+    // ================================= TARGETS ==================================
+    /** One named field point the turret can aim at (Pedro coordinates, inches). */
+    public static class Target {
+        public final String name;
+        public final double x;
+        public final double y;
+
+        public Target(String name, double x, double y) {
+            this.name = name;
+            this.x = x;
+            this.y = y;
+        }
+    }
+
+    private final List<Target> targets = new ArrayList<>();
+    private int targetIndex = -1;       // -1 = target came from setTarget()/setHiveEnd(), not the list
+    private String targetName = "none";
 
     // ================================== STATE ===================================
     private ServoImplEx servoLeft;
@@ -122,11 +181,87 @@ public class tracking_lib{
         maxAngleRad = Math.min(half, Math.toRadians(maxDeg));
     }
 
-    /** Field coordinate to aim at (Pedro coordinates, inches). */
-    public void setTarget(double y, double x) {
-        targetY = x;
-        targetX = y;
+    /** Aim at one field point (Pedro coordinates, inches) that is not in the target list. */
+    public void setTarget(double x, double y) {
+        targetX = x;
+        targetY = y;
+        targetIndex = -1;
+        targetName = String.format("custom (%.1f, %.1f)", x, y);
     }
+
+    /** Old way to pick a hive cell. Still works; for new code add the cells with addTarget(). */
+    public void setHiveEnd(int cell) {
+        targetX = FIELD_CENTER_IN + (cell == 1 ? HIVE_CELL_OFFSET_IN : -HIVE_CELL_OFFSET_IN);
+        targetY = HIVE_LANE_Y_IN;
+        targetIndex = -1;
+        targetName = "Hive cell " + cell;
+    }
+
+    // ------------------------------ target list -------------------------------
+
+    /** Add a named point to the target list. Returns its index (0, 1, 2, ...) for selectTarget(). */
+    public int addTarget(String name, double x, double y) {
+        targets.add(new Target(name, x, y));
+        return targets.size() - 1;
+    }
+
+    /** Remove every target from the list. The turret keeps aiming at the current point. */
+    public void clearTargets() {
+        targets.clear();
+        targetIndex = -1;
+    }
+
+    /** Aim at the target with this index. An index that is not in the list is ignored. */
+    public void selectTarget(int index) {
+        if (index < 0 || index >= targets.size()) return;
+        Target t = targets.get(index);
+        targetIndex = index;
+        targetName = t.name;
+        targetX = t.x;
+        targetY = t.y;
+    }
+
+    /** Aim at the next target in the list (wraps around to the first). */
+    public void nextTarget() {
+        if (targets.isEmpty()) return;
+        selectTarget((targetIndex + 1) % targets.size());
+    }
+
+    /** Aim at the previous target in the list (wraps around to the last). */
+    public void previousTarget() {
+        if (targets.isEmpty()) return;
+        int i = targetIndex <= 0 ? targets.size() - 1 : targetIndex - 1;
+        selectTarget(i);
+    }
+
+    /** Aim at whichever target in the list is closest to the robot end (with hysteresis). */
+    public void selectClosestTarget(Pose robotPose) {
+        if (targets.isEmpty()) return;
+        double rx = getRobotEndX(robotPose);
+        double ry = getRobotEndY(robotPose);
+        if (!Double.isFinite(rx) || !Double.isFinite(ry)) return;
+
+        int best = 0;
+        double bestDist = Double.MAX_VALUE;
+        for (int i = 0; i < targets.size(); i++) {
+            Target t = targets.get(i);
+            double d = Math.hypot(t.x - rx, t.y - ry);
+            if (d < bestDist) {
+                bestDist = d;
+                best = i;
+            }
+        }
+        if (best == targetIndex) return;
+
+        if (targetIndex >= 0 && targetIndex < targets.size()) {
+            Target cur = targets.get(targetIndex);
+            double curDist = Math.hypot(cur.x - rx, cur.y - ry);
+            if (curDist - bestDist < TARGET_SWITCH_HYSTERESIS_IN) return;
+        }
+        selectTarget(best);
+    }
+
+    // -------------------------------------------------------------------------
 
     /** Park the turret at its zero angle. */
     public void center() {
@@ -248,6 +383,47 @@ public class tracking_lib{
     public boolean isTargetReachable()   { return targetReachable; }
     /** False when the last pose given to update() was NaN/infinite and was ignored. */
     public boolean isPoseValid()         { return poseValid; }
+
+    /** Name of the point the turret is aiming at right now. */
+    public String getTargetName()  { return targetName; }
+    /** Index in the target list of the current target, or -1 if it came from setTarget()/setHiveEnd(). */
+    public int getTargetIndex()    { return targetIndex; }
+    /** How many targets are in the list. */
+    public int getTargetCount()    { return targets.size(); }
+    /** Field X / Y of the point the turret is aiming at right now. */
+    public double getTargetX()     { return targetX; }
+    public double getTargetY()     { return targetY; }
+
+    // ================================ DISTANCE ==================================
+
+    /** Field X of the hive end (the point the turret aims at). Same as getTargetX(). */
+    public double getHiveEndX() { return targetX; }
+
+    /** Field Y of the hive end (the point the turret aims at). Same as getTargetY(). */
+    public double getHiveEndY() { return targetY; }
+
+    /** Field X of the robot end: the robot's center plus ROBOT_END offsets, rotated by the robot's heading. */
+    public double getRobotEndX(Pose robotPose) {
+        double h = robotPose.heading();
+        return robotPose.x() + ROBOT_END_FORWARD_IN * Math.cos(h) - ROBOT_END_LEFT_IN * Math.sin(h);
+    }
+
+    /** Field Y of the robot end: the robot's center plus ROBOT_END offsets, rotated by the robot's heading. */
+    public double getRobotEndY(Pose robotPose) {
+        double h = robotPose.heading();
+        return robotPose.y() + ROBOT_END_FORWARD_IN * Math.sin(h) + ROBOT_END_LEFT_IN * Math.cos(h);
+    }
+
+    /**
+     * Flat distance (inches) from the robot end to the hive end. Use this for the shooter RPM / hood
+     * curves. Returns 0 if the pose is NaN/infinite (the caller's max(dist, 1) then keeps log() safe).
+     */
+    public double getDistanceRobotEndToHiveEnd(Pose robotPose) {
+        double d = Math.hypot(targetX - getRobotEndX(robotPose), targetY - getRobotEndY(robotPose));
+        return Double.isFinite(d) ? d : 0;
+    }
+
+    /** Old measure: robot center to the target. Kept so old code still compiles; prefer getDistanceRobotEndToHiveEnd. */
     public double getDistanceFromRobotCenter(Pose robotPose) {
         return distanceBetween(robotPose, targetX, targetY);
     }
