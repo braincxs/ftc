@@ -7,7 +7,7 @@ Tuning intake code
 3. inplement the intake code to Red_PIDF and Red_Fusion_controller
 
 Tune Shooting from anywhere
-1. After you and Kennard done implement both of your codes, use Red_Fusion_controller to get distance and do shooting 
+1. After you and Kennard done implement both of your codes, use * Red_Fusion_controller * to get distance and do shooting 
 2. Open https://www.desmos.com/calculator?lang=en and create two table. 
 3. record the Distance robot end to target (in) into both table's x, one of the y will be flywheel's velocity and the other is servo's position
 4. record the value's every 5 inch from 25-75
