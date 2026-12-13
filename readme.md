@@ -1,13 +1,3 @@
-# Things needed to do: 
-- optimize the intake with the intake rpm thing (Xin Bing) By Wednesday
-- making all the function as simple as possible to combine (Brian)
-- tune shoot from anywhere (Brian)
-- do pedro path and auto (Xiao Pei) By Wednesday
-- tune flower ramp and gate (Kc)
-- test if the turret will target a different hive if move half of the field
-  
-___
-
 # Current main files: 
 ### 1. turret tracking, movement and intake(not optimize):
    - tracking.java
