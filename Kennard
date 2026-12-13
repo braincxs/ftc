@@ -1,0 +1,32 @@
+Insturction for fusion controller (KC)
+biobuzz.test
+- fusionController
+- fusionController_lib
+For tuning 
+
+1
+Get ready
+Use a fully charged battery and keep hands clear of the flywheel, with no ball loaded. Run the "Shooter Fusion Tuner" TeleOp and press PLAY. Press B so the screen says Fusion OFF (PIDF only). Tuning is easier one controller at a time.
+2
+Zero kP, kI and kD
+Press D-pad right or left until the >> marker is on kP, then hold the left bumper (LB) until it reads 0. Do the same for kI and kD. Press X to change the step size (x10 is fast, x0.1 is fine). Leave kF as it is.
+3
+Set your shooting speed and start
+Press D-pad up or down until Target RPM is the speed you shoot at most (for example 3000). Press A to start the shooter.
+4
+Tune kF first
+Wait until Current RPM stops changing. Then work out: new kF = old kF × (target RPM ÷ current RPM). Example: target 3000, it settles at 2700, so multiply kF by 1.11. Select kF and press RB or LB to match the new number. Repeat until Current RPM is within about 2-3% of the target.
+5
+Tune kP
+Select kP and press RB a few times, then change the target by ±500 RPM with the D-pad to watch how it reacts. Keep raising kP until it reaches the target quickly. If the RPM starts wobbling up and down, lower kP by about 30%. Leave kI and kD at 0.
+6
+Turn fusion on and test with a ball
+Press B so the screen says Fusion ON. Shoot a ball and watch Active controller. It should switch to BANG_BANG_HIGH right after the shot, go back to PIDF when it is within 100 RPM, and then show READY TO SHOOT: YES. Recovery should be quicker than with fusion off.
+7
+Fix problems if they show up
+If RPM overshoots after bang-bang ends, set both BangBang enter and PIDF return to 150. If the mode keeps flickering near 100, set PIDF return to 80 and leave BangBang enter at 100. If the RPM reading jumps around, lower rpmFilterAlpha in the code to 0.5.
+8
+Save your numbers
+Gamepad changes are lost when the OpMode restarts. Copy kP, kI, kD, kF and the two thresholds from telemetry into the TUNABLE VALUES section of ShooterController.java, then re-deploy.
+
+implement the shooting code into Red_fusionController
