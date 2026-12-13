@@ -1,3 +1,14 @@
+adjust the turret heading.
+1. start red_pidf
+2. see if turret is facing forward if not go tune fusion controller
+3. Adjust turret heading to forward  by pressing gamepad2dpadRight and Left
+4. put the value that is shown in driverhub that says turret offset into tracking_lib's TURRET_ZERO_OFFSET_DEG
+
+adjust shooter gate
+1. use gate / gate reversed to see the gate direction
+2. use the dpad left right to determin the gate open and close's position
+3. put the open and close position into Red_PIDF and Red_Fusion_controller's GATE_OPEN and GATE_CLOSED
+
 Insturction for fusion controller (KC)
 biobuzz.test
 - fusionController
@@ -28,5 +39,5 @@ If RPM overshoots after bang-bang ends, set both BangBang enter and PIDF return 
 8
 Save your numbers
 Gamepad changes are lost when the OpMode restarts. Copy kP, kI, kD, kF and the two thresholds from telemetry into the TUNABLE VALUES section of ShooterController.java, then re-deploy.
-
+9
 implement the shooting code into Red_fusionController
