@@ -3,7 +3,7 @@ package org.firstinspires.ftc.teamcode.biobuzz.test;
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
-import com.pedropathing.follower.Follower;
+
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
@@ -22,7 +22,6 @@ public class shooter_pidf extends OpMode {
     private boolean lastA, lastUp, lastDown;
     private neutral_lib robot = new neutral_lib();
 
-    private final tracking_lib turret = new tracking_lib();
 
 
     @Override

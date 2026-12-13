@@ -1,0 +1,25 @@
+package org.firstinspires.ftc.teamcode.biobuzz.test;
+
+import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.util.Range;
+
+@TeleOp
+public class gate_reversed extends LinearOpMode {
+    @Override
+    public void runOpMode() {
+        Servo gate = hardwareMap.get(Servo.class, "gate");
+        gate.setDirection(Servo.Direction.REVERSE);
+        double pos = 0.5;
+        waitForStart();
+        while (opModeIsActive()) {
+            if (gamepad1.dpad_up)   pos += 0.005;
+            if (gamepad1.dpad_down) pos -= 0.005;
+            pos = Range.clip(pos, 0, 1);
+            gate.setPosition(pos);
+            telemetry.addData("gate pos", "%.3f", pos);
+            telemetry.update();
+        }
+    }
+}

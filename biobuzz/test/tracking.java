@@ -1,5 +1,4 @@
 package org.firstinspires.ftc.teamcode.biobuzz.test;
-
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.pedropathing.follower.Follower;
@@ -7,50 +6,42 @@ import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.util.ElapsedTime;
-
-// Change this import to wherever your Pedro 3 Constants class lives.
 import org.firstinspires.ftc.teamcode.biobuzz.neutral_lib;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
-/**
- * Drive the robot around; the turret keeps aiming at TARGET_X / TARGET_Y.
- * All the loops are here, the turret logic is in tracking_lib.java.
- *
- * Gamepad 2: left stick = drive, right stick X = turn, A = turret tracking on/off,
- *            B = reset IMU + pose to the start pose, right trigger = intake in, right bumper = intake out.
- * Gamepad 1: right trigger (HOLD) = shoot sequence: flywheel starts, gate opens after 500 ms,
- *            intake starts 200 ms after that. Release = everything stops and the gate closes.
- *            left trigger = intake in, dpad up/down = flywheel speed +/-50,
- *            dpad left/right = shooter servo -/+0.01.
- */
-@TeleOp(name = "Turret Tracking", group = "Turret")
+
+@TeleOp(name = "Red", group = "Turret")
 public class tracking extends OpMode {
 
-    // ---- Where the robot starts (Pedro coordinates: inches, degrees) ----
-    // These MUST match where you physically place the robot before pressing INIT.
-    // If they don't, the turret will aim wrong from the very first loop (and stay off by that much).
+    // ---- Start pose, in YOUR field X/Y (the same numbers the "Robot X / Robot Y" telemetry shows) ----
     private static final double START_X = 58;
-    private static final double START_Y = 32.5;//reset point hive 1 red 58/133
-    private static final double START_HEADING_DEG = 0;
+    private static final double START_Y = 9;//reset point hive 1 red 58/133
 
-    // Aim at the target during INIT (before play) so the turret is already pointing the right way
-    // when the match starts. Set to false if you don't want any servo movement during INIT.
+    // The robot starts facing +Y (into the field). Pedro measures heading from +X, so facing +Y is
+    // 90 deg. THIS is what fixes the X/Y swap: with 0 here, Pedro thought "forward" was +X, so
+    // driving forward raised X instead of Y. No X/Y swapping is needed anywhere now.
+    // Check: drive forward -> Robot Y goes up. Strafe right -> Robot X goes up.
+    // If Robot Y goes DOWN when you drive forward, the robot starts facing -Y: use -90.
+    private static final double START_HEADING_DEG = 90;
     private static final boolean TRACK_IN_INIT = true;
 
-    // ---- Coordinate the turret aims at (Pedro coordinates, inches) - CHANGE ME ----
-    private static final double Rhive2_X = 58;
-    private static final double Rhive2_Y = 56;
-    private static final double Rhive1_X = 58;
-    private static final double Rhive1_Y = 88;
+    // ---- Which point to track, chosen by the robot's Y position ----
+    // Robot Y lower than SWITCH_Y  -> track (LOW_TARGET_X, LOW_TARGET_Y)   = (58, 56)
+    // Robot Y higher than SWITCH_Y -> track (HIGH_TARGET_X, HIGH_TARGET_Y) = (58, 88)
+    // Same X/Y frame as the start pose and the "Robot X / Robot Y" telemetry lines.
+    // The shooter distance is measured to whichever point is being tracked. The robot end (where the
+    // distance is measured from) is ROBOT_END_FORWARD_IN / ROBOT_END_LEFT_IN in tracking_lib.
+    private static final double SWITCH_Y      = 72;
+    private static final double LOW_TARGET_X  = 58;
+    private static final double LOW_TARGET_Y  = 56;
+    private static final double HIGH_TARGET_X = 58;
+    private static final double HIGH_TARGET_Y = 88;
 
-    // ---- Shoot sequence timing ----
-    // t = 0 when the flywheel starts. The gate opens GATE_DELAY_MS later, then the intake
-    // starts INTAKE_DELAY_MS after the gate opens (so at 500 + 200 = 700 ms).
-    private static final double GATE_DELAY_MS   = 400;
-    private static final double INTAKE_DELAY_MS = 1000;
+    private static final double GATE_DELAY_MS   = 500;
+    private static final double INTAKE_DELAY_MS = 1200;
     // Gate servo positions (0..1). If the gate opens/closes the wrong way, swap them or tune them.
-    private static final double GATE_OPEN   = 1.0;
-    private static final double GATE_CLOSED = 0.0;
+    private static final double GATE_OPEN   = 0;
+    private static final double GATE_CLOSED = 0.5;
 
     private final ElapsedTime shootTimer = new ElapsedTime();
 
@@ -58,21 +49,43 @@ public class tracking extends OpMode {
 
     private final tracking_lib turret = new tracking_lib();
 
-    // NOTE: X and Y are deliberately swapped here (and in turret.setTarget below) to match
-    // the localizer, which reports X/Y the other way round.
-    private final Pose startPose = new Pose(START_Y, START_X, Math.toRadians(START_HEADING_DEG));
+    // X and Y go in the normal order. The 90 deg heading above is what lines Pedro up with the field.
+    private final Pose startPose = new Pose(START_X, START_Y, Math.toRadians(START_HEADING_DEG));
 
     private boolean trackingEnabled = true;
     private neutral_lib robot = new neutral_lib();
     private boolean aWasDown = false;
 
+    // ---- Targets ----
+    // Index of each target in the turret's list (filled in init()).
+    private int lowTarget, highTarget;
+    private boolean autoTarget = true;
     private Pidfone pidftop;
     public static boolean status = true;
-
     private boolean wasRunning = false;
-
     private double cal_servo, cal_sht;
-    private double servoOffset = 0, velOffset = 0;
+    private double servoOffset = 0, velOffset = 1000;
+
+
+    // ================= BUTTON EDGE DETECTION =================
+
+    private boolean previousG1DpadUp = false;
+    private boolean previousG1DpadDown = false;
+    private boolean previousG1Y = false;
+    private boolean previousG1LB = false;
+
+    private boolean previousG2DpadUp = false;
+    private boolean previousG2DpadDown = false;
+    private boolean previousG2A = false;
+    private boolean previousG2B = false;
+
+    // ================= OTHER SETTINGS =================
+
+    private boolean intakeForward = true;
+
+    private final ElapsedTime runtime = new ElapsedTime();
+
+
     @Override
     public void init() {
         follower = Constants.create(hardwareMap);
@@ -83,9 +96,17 @@ public class tracking extends OpMode {
         pidftop = new Pidfone(hardwareMap);
 
         turret.init(hardwareMap);
-        turret.setTarget(Rhive2_Y, Rhive2_X);
 
-        telemetry.addLine("Ready. Gamepad 2: A = tracking on/off, B = reset pose to the start pose.");
+        // ---- Points the turret can track: name, X, Y ----
+        lowTarget  = turret.addTarget("Low-Y target",  LOW_TARGET_X,  LOW_TARGET_Y);   // (58, 56)
+        highTarget = turret.addTarget("High-Y target", HIGH_TARGET_X, HIGH_TARGET_Y);  // (58, 88)
+
+        // Start on the target that matches the start pose.
+        turret.selectTarget(startPose.y() > SWITCH_Y ? highTarget : lowTarget);
+
+        telemetry.addLine("Ready. Gamepad 2: A = tracking on/off, B = reset pose to the start pose,");
+        telemetry.addLine("X = auto/manual target, d-pad up/down = next/previous target,");
+        telemetry.addLine("d-pad right/left = turret zero offset +5 / -5 deg.");
         telemetry.update();
     }
 
@@ -100,15 +121,6 @@ public class tracking extends OpMode {
         if (TRACK_IN_INIT) {
             turret.update(startPose);
         }
-
-        telemetry.addLine("INIT aims from the START pose in the code, not the localizer.");
-        // Print what is really sent to the follower (X and Y are swapped, see startPose above).
-        telemetry.addData("Start pose (x, y, deg)",
-                String.format("%.1f, %.1f, %.1f", startPose.x(), startPose.y(), START_HEADING_DEG));
-        telemetry.addData("Localizer pose (x, y, deg)",
-                String.format("%.1f, %.1f, %.1f", live.x(), live.y(), Math.toDegrees(live.heading())));
-        telemetry.addData("Aim angle wanted (deg)", turret.getDesiredAngleDeg());
-        telemetry.addData("Turret angle sent (deg)", turret.getCommandedAngleDeg());
         telemetry.addData("Target reachable", turret.isTargetReachable());
         telemetry.update();
     }
@@ -133,6 +145,17 @@ public class tracking extends OpMode {
         Pose pose = follower.pose();
         if (aDown && !aWasDown) trackingEnabled = !trackingEnabled;
         aWasDown = aDown;
+
+        // ---- Pick the target BEFORE aiming, so the turret uses it this same loop ----
+        // Gamepad 2: X = switch auto/manual, d-pad up/down = next/previous target (goes to manual).
+        if (gamepad2.xWasPressed()) autoTarget = !autoTarget;
+        if (gamepad2.dpadUpWasPressed())   { autoTarget = false; turret.nextTarget(); }
+        if (gamepad2.dpadDownWasPressed()) { autoTarget = false; turret.previousTarget(); }
+        if (autoTarget) {
+            // Robot Y higher than 72 -> (58, 88), otherwise -> (58, 56)
+            turret.selectTarget(pose.y() > SWITCH_Y ? highTarget : lowTarget);
+        }
+
         if (trackingEnabled) {
             turret.update(
                     pose,
@@ -143,10 +166,6 @@ public class tracking extends OpMode {
         } else {
             turret.center();
         }
-
-        if (gamepad1.dpadRightWasPressed())   tracking_lib.TURRET_ZERO_OFFSET_DEG += 10;
-        if (gamepad1.dpadLeftWasPressed()) tracking_lib.TURRET_ZERO_OFFSET_DEG -= 10;
-
         //reset tracking position
         if (gamepad2.b) {
             robot.setImu();
@@ -158,26 +177,24 @@ public class tracking extends OpMode {
 
 
         robot.driveFieldRelative(gamepad2.left_stick_y, -gamepad2.left_stick_x, gamepad2.right_stick_x);
-        if (gamepad2.y){
-            robot.turngate(0.84);
-        }else {robot.turngate(0);}//flower ramp
-        if (gamepad1.left_trigger>0.5){
-            robot.gate(1);
-        }else {robot.gate(0);}
-
-//        if (pose.y()>72){
-//            turret.setTarget(Rhive1_Y, Rhive1_X);
-//        }else {
-//            turret.setTarget(Rhive2_Y, Rhive2_X);
-//        }
-
+//        if (gamepad2.y){
+//            robot.turngate(0.84);
+//        }else {robot.turngate(0);}//flower ramp
 
 
         //Shooter
-        double dist = Math.max(turret.getDistanceFromRobotCenter(pose), 1); // avoids log(0)
-        Pidfone.TARGET_VEL = 822.55762 * Math.pow(dist, 0.171266) + velOffset;
-        cal_servo          = 0.667541 - 0.143933 * Math.log(dist);
-        pidftop.turn(cal_servo);
+        // Distance from the robot end (ROBOT_END_* in tracking_lib) to the selected target.
+        double dist = Math.max(turret.getDistanceRobotEndToHiveEnd(pose), 1); // avoids log(0)
+        Pidfone.TARGET_VEL = 0.000155305 * dist * dist * dist
+                - 0.0686419 * dist * dist
+                + 8.47187 * dist
+                + 1229.73052;
+        cal_servo          = -0.00000236917 * dist * dist * dist
+                + 0.000334967 * dist * dist
+                - 0.0177421 * dist
+                + 0.411754;
+        pidftop.turn(cal_servo + servoOffset);
+
         if (gamepad1.dpadRightWasPressed())     servoOffset += 0.01;
         else if (gamepad1.dpadLeftWasPressed()) servoOffset -= 0.01;
         if (gamepad1.dpadUpWasPressed())   velOffset += 25;
@@ -186,14 +203,21 @@ public class tracking extends OpMode {
         if (shootHeld && !pidftop.isSpinning()) {
             pidftop.start();       // t = 0: flywheel starts
             shootTimer.reset();
+
         } else if (!shootHeld && pidftop.isSpinning()) {
             pidftop.stop();
         }
         double shootMs = shootTimer.milliseconds();
-        boolean gateOpen = shootHeld && shootMs >= GATE_DELAY_MS;                      // 500 ms
-        boolean feedIntake = shootHeld && shootMs >= GATE_DELAY_MS + INTAKE_DELAY_MS;  // 700 ms
-        robot.gate(gateOpen ? GATE_OPEN : GATE_CLOSED);
+        boolean gateOpen = shootHeld && shootMs >= GATE_DELAY_MS;
+        boolean feedIntake = shootHeld && shootMs >= GATE_DELAY_MS + INTAKE_DELAY_MS;
+        if (gateOpen || gamepad1.y) {
+            robot.gate(GATE_OPEN);
+        } else {
+            robot.gate(GATE_CLOSED);
+        }
         pidftop.update();
+
+
 
         // ---- Intake: set once per loop so the gamepads and the shoot sequence don't fight ----
         if (feedIntake || gamepad2.right_trigger > 0.5 || gamepad1.left_trigger > 0.5) {
@@ -205,18 +229,30 @@ public class tracking extends OpMode {
         }
 
 
+        if (gamepad2.dpadRightWasPressed()){
+            tracking_lib.TURRET_ZERO_OFFSET_DEG += 5;
+        } else if (gamepad2.dpadLeftWasPressed()) {
+            tracking_lib.TURRET_ZERO_OFFSET_DEG -= 5;
+        }
+
+
 
         // ---- Telemetry ----
         telemetry.addData("Tracking", trackingEnabled ? "ON" : "OFF");
+        telemetry.addData("Tracking target", String.format("%s  (%d of %d, %s)",
+                turret.getTargetName(), turret.getTargetIndex() + 1, turret.getTargetCount(),
+                autoTarget ? "AUTO" : "MANUAL"));
+        telemetry.addData("Target X, Y (in)",
+                String.format("%.1f, %.1f", turret.getTargetX(), turret.getTargetY()));
         telemetry.addData("Robot X (in)", pose.x());
         telemetry.addData("Robot Y (in)", pose.y());
+        telemetry.addData("Robot heading (deg)", Math.toDegrees(pose.heading()));
         telemetry.addData("Target reachable", turret.isTargetReachable());
-        telemetry.addData("Goal distance from robot center (in)", turret.getDistanceFromRobotCenter(pose));
+        telemetry.addData("Distance robot end to target (in)", dist);
         telemetry.addData("At Speed", pidftop.isAtSpeed() ? "READY" : "SPINNING UP");
-        telemetry.addData("Velocity", "%.0f", pidftop.getTopVel());
-        telemetry.addData("Target", "%.0f", Pidfone.TARGET_VEL);
-        telemetry.addData("raw",cal_servo);
-        telemetry.addData("Servo", pidftop.getServoPosition());
+        telemetry.addData("Shooter Offset", velOffset);
+        telemetry.addData("shooter vel",pidftop.getTopVel());
+        telemetry.addData("servo offset",servoOffset);
         telemetry.addData("Turret offest", tracking_lib.TURRET_ZERO_OFFSET_DEG);
         telemetry.update();
     }

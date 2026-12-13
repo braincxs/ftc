@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode;
+package org.firstinspires.ftc.teamcode.biobuzz;
 
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
@@ -60,6 +60,7 @@ public class basic_testLib {
     public static double SHOOTER_TARGET_VELOCITY = 1800.0;
 
     private boolean shooterEnabled = false;
+    public static double speedCap = 1;
 
     // ================= INITIALIZATION =================
 
@@ -88,7 +89,7 @@ public class basic_testLib {
         brm.setDirection(DcMotor.Direction.FORWARD);
 
         // Intake and transfer directions
-        intake.setDirection(DcMotor.Direction.FORWARD);
+        intake.setDirection(DcMotor.Direction.REVERSE);
         transfer.setDirection(DcMotor.Direction.FORWARD);
 
         // Shooter direction
@@ -155,50 +156,35 @@ public class basic_testLib {
     // ================= DRIVETRAIN =================
 
     public void drive(double forward, double strafe, double rotate) {
-        forward = -forward;
-        double flPower = forward + strafe + rotate;
-        double blPower = forward - strafe + rotate;
-        double frPower = forward - strafe - rotate;
-        double brPower = forward + strafe - rotate;
+        double fl = forward + strafe + rotate;
+        double bl = forward - strafe + rotate;
+        double fr = forward - strafe - rotate;
+        double br = forward + strafe - rotate;
 
-        double denominator = Math.max(
-                1.0,
-                Math.max(
-                        Math.max(Math.abs(flPower), Math.abs(blPower)),
-                        Math.max(Math.abs(frPower), Math.abs(brPower))
-                )
-        );
+        // Normalize only when something would go over 100% power. The floor used to be 0.5,
+        // which divided every command by 0.5 and made the robot hit full power at half stick.
+        double max = Math.max(1.0, Math.abs(fl));
+        max = Math.max(max, Math.abs(bl));
+        max = Math.max(max, Math.abs(fr));
+        max = Math.max(max, Math.abs(br));
 
-        flPower /= denominator;
-        blPower /= denominator;
-        frPower /= denominator;
-        brPower /= denominator;
 
-        flm.setPower(flPower * maxDriveSpeed);
-        blm.setPower(blPower * maxDriveSpeed);
-        frm.setPower(frPower * maxDriveSpeed);
-        brm.setPower(brPower * maxDriveSpeed);
+        //// ^^ SET MAX SPEED
+
+        flm.setPower((fl / max) * speedCap);
+        blm.setPower((bl / max) * speedCap);
+        frm.setPower((fr / max) * speedCap);
+        brm.setPower((br / max) * speedCap);
     }
 
-    public void driveFieldRelative(
-            double forward,
-            double strafe,
-            double rotate
-    ) {
-        forward = -forward;
-        double heading = imu.getRobotYawPitchRollAngles()
-                .getYaw(AngleUnit.RADIANS);
+    public void driveFieldRelative(double forward, double strafe, double rotate) {
+        double theta = Math.atan2(forward, strafe);
+        double r = Math.hypot(strafe, forward);
+        theta -= imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS);
 
-        double cosHeading = Math.cos(heading);
-        double sinHeading = Math.sin(heading);
-
-        double robotStrafe =
-                strafe * cosHeading + forward * sinHeading;
-
-        double robotForward =
-                -strafe * sinHeading + forward * cosHeading;
-
-        drive(robotForward, robotStrafe, rotate);
+        double newForward = r * Math.sin(theta);
+        double newStrafe = r * Math.cos(theta);
+        drive(-newForward, -newStrafe, rotate);
     }
 
     public void resetIMU() {
