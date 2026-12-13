@@ -1,4 +1,32 @@
-drive train code for Cam_drive fix
+Update your Cam_drive and basic_testLib
+New code fixed your drive train code and also switch your motor's names so no need to configure 
 
-1. tune the intake
-2. inplement the intake code to Red_PIDF
+Tuning intake code
+1. Let KC do turret and gate first but you tune your intake before he tune his fusion controller
+2. tune the intake
+3. inplement the intake code to Red_PIDF and Red_Fusion_controller
+
+Tune Shooting from anywhere
+1. After you and Kennard done implement both of your codes, use Red_Fusion_controller to get distance and do shooting 
+2. Open https://www.desmos.com/calculator?lang=en and create two table. 
+3. record the Distance robot end to target (in) into both table's x, one of the y will be flywheel's velocity and the other is servo's position
+4. record the value's every 5 inch from 25-75
+5. make sure 4 ball can go in
+6. after done creating the tables, create the both table's equation and find one that is suitable for all the value. Avoid Linear, Quadratic, Quartic, Sinusoidol.
+7. use the equation into the code 
+
+
+exp:    Pidfone.TARGET_VEL = (0.000155305 * dist * dist * dist
+                - 0.0686419 * dist * dist
+                + 8.47187 * dist
+                + 1229.73052) + velOffset ;
+        cal_servo          = -0.00000236917 * dist * dist * dist
+                + 0.000334967 * dist * dist
+                - 0.0177421 * dist
+                + 0.411754;
+        shooter.turn(cal_servo + servoOffset);
+
+
+Replace the x with dist and delete this code:
+        shooter.turn(servoOffset);
+        Pidfone.TARGET_VEL = velOffset;
