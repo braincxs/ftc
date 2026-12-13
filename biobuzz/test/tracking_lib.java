@@ -182,7 +182,7 @@ public class tracking_lib{
     }
 
     /** Aim at one field point (Pedro coordinates, inches) that is not in the target list. */
-    public void setTarget(double x, double y) {
+    public void setTtarget(double x, double y) {
         targetX = x;
         targetY = y;
         targetIndex = -1;

@@ -14,8 +14,8 @@ public class gate extends LinearOpMode {
         double pos = 0.5;
         waitForStart();
         while (opModeIsActive()) {
-            if (gamepad1.dpadLeftWasPressed())   pos += 0.005;//0.35; 0.18
-            if (gamepad1.dpadRightWasPressed()) pos -= 0.005;
+            if (gamepad1.dpadLeftWasPressed())   pos += 0.01;
+            if (gamepad1.dpadRightWasPressed()) pos -= 0.01;
             pos = Range.clip(pos, 0, 1);
             gate.setPosition(pos);
             telemetry.addData("gate pos", "%.3f", pos);
